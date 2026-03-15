@@ -57,3 +57,11 @@ def test_app_settings_reads_debug_flag_from_environment(tmp_path, monkeypatch):
     settings = AppSettings(data_root=tmp_path / "data")
 
     assert settings.debug is True
+
+
+def test_app_settings_uses_shorter_default_chunking_for_local_asr(tmp_path):
+    settings = AppSettings(data_root=tmp_path / "data")
+
+    assert settings.target_chunk_seconds == 45.0
+    assert settings.max_chunk_seconds == 60.0
+    assert settings.max_new_tokens == 8192

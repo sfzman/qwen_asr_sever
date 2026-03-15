@@ -37,11 +37,11 @@ class AppSettings:
     host: str = "0.0.0.0"
     port: int = 8000
     sample_rate: int = 16_000
-    target_chunk_seconds: float = 120.0
-    max_chunk_seconds: float = 150.0
+    target_chunk_seconds: float = 45.0
+    max_chunk_seconds: float = 60.0
     min_silence_duration: float = 0.6
     silence_noise_level: str = "-30dB"
-    max_new_tokens: int = 4096
+    max_new_tokens: int = 8192
     worker_poll_seconds: float = 0.25
     uploads_dir: Path = field(init=False)
     work_dir: Path = field(init=False)
