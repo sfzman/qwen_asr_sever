@@ -211,3 +211,9 @@ data/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# models
+Qwen3-ASR-0.6B/
+
+# MacOS
+.DS_Store
