@@ -1,4 +1,6 @@
-from app.config import AppSettings, detect_runtime
+from pathlib import Path
+
+from app.config import AppSettings, detect_runtime, resolve_model_name
 
 
 def test_detect_runtime_prefers_cuda_then_mps_then_cpu():
@@ -31,3 +33,19 @@ def test_app_settings_build_directories_under_data_root(tmp_path):
     assert settings.uploads_dir == tmp_path / "uploads"
     assert settings.work_dir == tmp_path / "work"
     assert settings.results_dir == tmp_path / "results"
+
+
+def test_resolve_model_name_prefers_local_model_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    model_dir = tmp_path / "Qwen3-ASR-0.6B"
+    model_dir.mkdir()
+
+    assert resolve_model_name() == str(model_dir)
+
+
+def test_resolve_model_name_prefers_environment_model_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    env_model = tmp_path / "custom-model"
+    monkeypatch.setenv("QWEN_ASR_MODEL", str(env_model))
+
+    assert resolve_model_name() == str(env_model)

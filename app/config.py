@@ -1,7 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
+
+
+def resolve_model_name() -> str:
+    configured = os.environ.get("QWEN_ASR_MODEL")
+    if configured:
+        return configured
+
+    local_model_dir = Path.cwd() / "Qwen3-ASR-0.6B"
+    if local_model_dir.exists():
+        return str(local_model_dir)
+
+    return "Qwen/Qwen3-ASR-0.6B"
 
 
 @dataclass(frozen=True)
@@ -13,7 +26,7 @@ class RuntimeConfig:
 @dataclass(frozen=True)
 class AppSettings:
     data_root: Path = Path("data")
-    model_name: str = "Qwen/Qwen3-ASR-0.6B"
+    model_name: str | None = None
     queue_max: int = 10
     host: str = "0.0.0.0"
     port: int = 8000
@@ -32,6 +45,8 @@ class AppSettings:
     def __post_init__(self) -> None:
         data_root = Path(self.data_root)
         object.__setattr__(self, "data_root", data_root)
+        if self.model_name is None:
+            object.__setattr__(self, "model_name", resolve_model_name())
         object.__setattr__(self, "uploads_dir", data_root / "uploads")
         object.__setattr__(self, "work_dir", data_root / "work")
         object.__setattr__(self, "results_dir", data_root / "results")
