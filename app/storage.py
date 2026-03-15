@@ -80,13 +80,20 @@ class StorageManager:
     def save_result(self, payload: dict) -> Path:
         return self.results.save(payload)
 
+    def save_debug_info(self, task_id: str, payload: dict) -> Path:
+        debug_path = self.work_path(task_id) / "debug.json"
+        debug_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return debug_path
+
     def load_result(self, task_id: str) -> dict | None:
         return self.results.load(task_id)
 
     def list_results(self) -> list[dict]:
         return self.results.list_all()
 
-    def cleanup_task(self, task_id: str) -> None:
+    def cleanup_task(self, task_id: str, keep_artifacts: bool = False) -> None:
+        if keep_artifacts:
+            return
         for base_dir in (self.uploads_dir / task_id, self.work_dir / task_id):
             if base_dir.exists():
                 shutil.rmtree(base_dir)

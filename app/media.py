@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -11,6 +12,18 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 
 SILENCE_START_RE = re.compile(r"silence_start:\s*([0-9.]+)")
 SILENCE_END_RE = re.compile(r"silence_end:\s*([0-9.]+)")
+
+
+@dataclass(frozen=True)
+class PreparedMedia:
+    source_path: Path
+    media_type: str
+    duration: float
+    silence_ranges: list[tuple[float, float]]
+    chunk_plan: list[tuple[float, float]]
+    extracted_audio_path: Path | None
+    normalized_audio_path: Path
+    chunk_paths: list[Path]
 
 
 def classify_media_type(path: Path) -> str:
@@ -104,14 +117,16 @@ class MediaProcessor:
     def ffmpeg_available(self) -> bool:
         return bool(shutil.which(self.ffmpeg_binary) and shutil.which(self.ffprobe_binary))
 
-    def prepare_chunks(self, source_path: Path, media_type: str, work_dir: Path) -> list[Path]:
+    def prepare_chunks(self, source_path: Path, media_type: str, work_dir: Path) -> PreparedMedia:
         if not self.ffmpeg_available():
             raise RuntimeError("ffmpeg and ffprobe must be available in PATH")
 
         work_dir.mkdir(parents=True, exist_ok=True)
         normalized_source = source_path
+        extracted_audio_path = None
         if media_type == "video":
-            normalized_source = self.extract_audio_from_video(source_path, work_dir / "extracted.wav")
+            extracted_audio_path = work_dir / "extracted.wav"
+            normalized_source = self.extract_audio_from_video(source_path, extracted_audio_path)
 
         normalized_audio = self.normalize_audio(normalized_source, work_dir / "normalized.wav")
         duration = self.get_duration(normalized_audio)
@@ -123,8 +138,20 @@ class MediaProcessor:
             max_seconds=self.max_chunk_seconds,
         )
         if len(chunk_plan) == 1:
-            return [normalized_audio]
-        return self.split_audio(normalized_audio, work_dir / "chunks", chunk_plan)
+            chunk_paths = [normalized_audio]
+        else:
+            chunk_paths = self.split_audio(normalized_audio, work_dir / "chunks", chunk_plan)
+
+        return PreparedMedia(
+            source_path=source_path,
+            media_type=media_type,
+            duration=duration,
+            silence_ranges=silence_ranges,
+            chunk_plan=chunk_plan,
+            extracted_audio_path=extracted_audio_path,
+            normalized_audio_path=normalized_audio,
+            chunk_paths=chunk_paths,
+        )
 
     def extract_audio_from_video(self, source_path: Path, output_path: Path) -> Path:
         self._run_command(
@@ -227,4 +254,3 @@ class MediaProcessor:
             message = result.stderr.strip() or result.stdout.strip() or "command failed"
             raise RuntimeError(message)
         return result
-

@@ -49,3 +49,11 @@ def test_resolve_model_name_prefers_environment_model_path(tmp_path, monkeypatch
     monkeypatch.setenv("QWEN_ASR_MODEL", str(env_model))
 
     assert resolve_model_name() == str(env_model)
+
+
+def test_app_settings_reads_debug_flag_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("QWEN_ASR_DEBUG", "1")
+
+    settings = AppSettings(data_root=tmp_path / "data")
+
+    assert settings.debug is True

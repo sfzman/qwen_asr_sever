@@ -17,6 +17,11 @@ def resolve_model_name() -> str:
     return "Qwen/Qwen3-ASR-0.6B"
 
 
+def resolve_debug_enabled() -> bool:
+    configured = os.environ.get("QWEN_ASR_DEBUG", "")
+    return configured.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class RuntimeConfig:
     device: str
@@ -27,6 +32,7 @@ class RuntimeConfig:
 class AppSettings:
     data_root: Path = Path("data")
     model_name: str | None = None
+    debug: bool | None = None
     queue_max: int = 10
     host: str = "0.0.0.0"
     port: int = 8000
@@ -47,6 +53,8 @@ class AppSettings:
         object.__setattr__(self, "data_root", data_root)
         if self.model_name is None:
             object.__setattr__(self, "model_name", resolve_model_name())
+        if self.debug is None:
+            object.__setattr__(self, "debug", resolve_debug_enabled())
         object.__setattr__(self, "uploads_dir", data_root / "uploads")
         object.__setattr__(self, "work_dir", data_root / "work")
         object.__setattr__(self, "results_dir", data_root / "results")

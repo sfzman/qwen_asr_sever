@@ -2,6 +2,21 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEBUG_MODE=0
+
+while (($#)); do
+  case "$1" in
+    --debug)
+      DEBUG_MODE=1
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1"
+      echo "Usage: bash scripts/start.sh [--debug]"
+      exit 1
+      ;;
+  esac
+done
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "ffmpeg is required. Install it with 'brew install ffmpeg' on macOS or your package manager on Linux."
@@ -14,6 +29,11 @@ if ! command -v python >/dev/null 2>&1; then
 fi
 
 cd "$ROOT_DIR"
+
+if [[ "$DEBUG_MODE" == "1" ]]; then
+  export QWEN_ASR_DEBUG=1
+  echo "Debug mode enabled; intermediate artifacts will be kept under data/work/<task_id>/"
+fi
 
 python - <<'PY'
 import importlib

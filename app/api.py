@@ -12,6 +12,93 @@ from app.models import TERMINAL_STATUSES, new_task_id, utc_timestamp
 from app.queue_manager import QueueFullError
 
 
+async def process_task(record, settings, storage, media, asr, queue) -> None:
+    work_dir = storage.work_path(record.task_id)
+    debug_payload = {
+        "task_id": record.task_id,
+        "phase": "preparing_media",
+        "debug_enabled": settings.debug,
+        "source_path": str(record.source_path),
+        "media_type": record.media_type,
+        "language_hint": record.language,
+        "work_dir": str(work_dir),
+        "timestamp": utc_timestamp(),
+    }
+    if settings.debug:
+        storage.save_debug_info(record.task_id, debug_payload)
+
+    try:
+        prepared = await asyncio.to_thread(
+            media.prepare_chunks,
+            record.source_path,
+            record.media_type,
+            work_dir,
+        )
+        debug_payload.update(
+            {
+                "phase": "transcribing",
+                "duration": prepared.duration,
+                "silence_ranges": prepared.silence_ranges,
+                "chunk_plan": prepared.chunk_plan,
+                "extracted_audio_path": str(prepared.extracted_audio_path) if prepared.extracted_audio_path else None,
+                "normalized_audio_path": str(prepared.normalized_audio_path),
+                "chunk_paths": [str(path) for path in prepared.chunk_paths],
+            }
+        )
+        if settings.debug:
+            storage.save_debug_info(record.task_id, debug_payload)
+
+        transcript = await asyncio.to_thread(
+            asr.transcribe_chunks,
+            prepared.chunk_paths,
+            record.language,
+        )
+        debug_payload.update(
+            {
+                "phase": "completed",
+                "chunk_results": transcript.get("chunks", []),
+                "result_language": transcript["language"],
+                "result_text": transcript["text"],
+            }
+        )
+        if settings.debug:
+            storage.save_debug_info(record.task_id, debug_payload)
+
+        payload = {
+            "task_id": record.task_id,
+            "status": "completed",
+            "language": transcript["language"],
+            "text": transcript["text"],
+            "timestamp": utc_timestamp(),
+        }
+        if settings.debug:
+            payload["debug_dir"] = str(work_dir)
+        storage.save_result(payload)
+        queue.mark_completed(record.task_id, payload)
+    except Exception as exc:
+        debug_payload.update(
+            {
+                "phase": "failed",
+                "error": str(exc),
+            }
+        )
+        if settings.debug:
+            storage.save_debug_info(record.task_id, debug_payload)
+
+        payload = {
+            "task_id": record.task_id,
+            "status": "failed",
+            "error": str(exc),
+            "timestamp": utc_timestamp(),
+        }
+        if settings.debug:
+            payload["debug_dir"] = str(work_dir)
+        storage.save_result(payload)
+        queue.mark_failed(record.task_id, payload)
+    finally:
+        storage.cleanup_task(record.task_id, keep_artifacts=settings.debug)
+
+
 async def worker_loop(app) -> None:
     settings = app.state.settings
     queue = app.state.queue_manager
@@ -25,39 +112,7 @@ async def worker_loop(app) -> None:
             await asyncio.sleep(settings.worker_poll_seconds)
             continue
 
-        try:
-            work_dir = storage.work_path(record.task_id)
-            chunks = await asyncio.to_thread(
-                media.prepare_chunks,
-                record.source_path,
-                record.media_type,
-                work_dir,
-            )
-            transcript = await asyncio.to_thread(
-                asr.transcribe_chunks,
-                chunks,
-                record.language,
-            )
-            payload = {
-                "task_id": record.task_id,
-                "status": "completed",
-                "language": transcript["language"],
-                "text": transcript["text"],
-                "timestamp": utc_timestamp(),
-            }
-            storage.save_result(payload)
-            queue.mark_completed(record.task_id, payload)
-        except Exception as exc:
-            payload = {
-                "task_id": record.task_id,
-                "status": "failed",
-                "error": str(exc),
-                "timestamp": utc_timestamp(),
-            }
-            storage.save_result(payload)
-            queue.mark_failed(record.task_id, payload)
-        finally:
-            storage.cleanup_task(record.task_id)
+        await process_task(record, settings, storage, media, asr, queue)
 
 
 def build_router() -> APIRouter:
@@ -73,6 +128,7 @@ def build_router() -> APIRouter:
         payload = {
             "status": asr_health["status"],
             "model_loaded": asr_health["model_loaded"],
+            "debug": request.app.state.settings.debug,
             "timestamp": utc_timestamp(),
         }
         return payload

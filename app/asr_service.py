@@ -111,11 +111,20 @@ class QwenASRService:
     def transcribe_chunks(self, paths: list[Path], language: str | None) -> dict[str, str | None]:
         transcripts: list[str] = []
         detected_language: str | None = map_language_hint(language)
+        chunk_results: list[dict[str, str | None]] = []
         for path in paths:
             result = self.transcribe_path(path, language)
             transcripts.append(result["text"] or "")
             detected_language = result["language"] or detected_language
+            chunk_results.append(
+                {
+                    "path": str(path),
+                    "text": result["text"],
+                    "language": result["language"],
+                }
+            )
         return {
             "language": detected_language,
             "text": join_transcripts(transcripts),
+            "chunks": chunk_results,
         }
