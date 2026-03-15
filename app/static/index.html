@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Qwen3-ASR Server</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="layout">
+      <section class="hero">
+        <p class="eyebrow">Local ASR</p>
+        <h1>Qwen3-ASR Server</h1>
+        <p class="lede">
+          上传音频或视频，后台自动提取音频、切片并串行转录。
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>提交任务</h2>
+        <form id="submit-form">
+          <label>
+            <span>媒体文件</span>
+            <input id="audio" name="audio" type="file" accept="audio/*,video/*" required />
+          </label>
+          <label>
+            <span>语言提示</span>
+            <select id="language" name="language">
+              <option value="">自动识别</option>
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+              <option value="yue">粤语</option>
+              <option value="ja">日本语</option>
+            </select>
+          </label>
+          <button type="submit">提交转录</button>
+        </form>
+        <pre id="submit-result" class="output">等待提交...</pre>
+      </section>
+
+      <section class="panel">
+        <h2>任务查询</h2>
+        <form id="lookup-form">
+          <label>
+            <span>Task ID</span>
+            <input id="task-id" name="task_id" type="text" placeholder="a1b2c3d4" />
+          </label>
+          <button type="submit">查询结果</button>
+        </form>
+        <pre id="task-result" class="output">等待查询...</pre>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>队列状态</h2>
+          <button id="refresh-queue" type="button">刷新</button>
+        </div>
+        <pre id="queue-result" class="output">加载中...</pre>
+      </section>
+    </main>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
